@@ -1,0 +1,128 @@
+const LEGACY_ORIGIN = process.env.LEGACY_ORIGIN || "https://www.colourpix.co.za";
+
+const NATIVE_PATHS = new Set<string>([]);
+
+export function toPath(slug?: string[]) {
+  if (!slug || slug.length === 0) {
+    return "/";
+  }
+  return `/${slug.join("/")}`;
+}
+
+export function isNativePath(pathname: string) {
+  return NATIVE_PATHS.has(pathname);
+}
+
+export function toQueryString(search: Record<string, string | string[] | undefined>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (Array.isArray(value)) {
+      for (const v of value) {
+        params.append(key, v);
+      }
+      continue;
+    }
+    if (typeof value === "string") {
+      params.set(key, value);
+    }
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+function asLegacyUrl(pathname: string, search: Record<string, string | string[] | undefined>) {
+  return `${LEGACY_ORIGIN}${pathname}${toQueryString(search)}`;
+}
+
+export async function fetchLegacyHtml(
+  pathname: string,
+  search: Record<string, string | string[] | undefined>,
+  cookieHeader?: string,
+) {
+  const response = await fetch(asLegacyUrl(pathname, search), {
+    cache: "no-store",
+    headers: {
+      ...(cookieHeader ? { cookie: cookieHeader } : {}),
+      "user-agent": "Colourpix-Next-Migration/1.0",
+    },
+  });
+
+  return response.text();
+}
+
+export function extractLegacyHeadAssets(html: string) {
+  const match = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
+  if (!match) {
+    return "";
+  }
+
+  const head = match[1];
+  const assets = [
+    ...head.matchAll(/<link[^>]+>/gi),
+    ...head.matchAll(/<style[^>]*>[\s\S]*?<\/style>/gi),
+  ].map((m) => m[0]);
+
+  return assets.join("\n");
+}
+
+export function extractLegacyBody(html: string) {
+  const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  return match ? match[1] : html;
+}
+
+function rewriteHref(value: string) {
+  if (value.startsWith("mailto:") || value.startsWith("tel:") || value.startsWith("#")) {
+    return value;
+  }
+
+  try {
+    const abs = new URL(value, LEGACY_ORIGIN);
+    if (abs.origin !== LEGACY_ORIGIN) {
+      return value;
+    }
+
+    return `${abs.pathname}${abs.search}${abs.hash}`;
+  } catch {
+    return value;
+  }
+}
+
+function rewriteAction(value: string) {
+  const href = rewriteHref(value);
+  if (href.startsWith("http://") || href.startsWith("https://")) {
+    return href;
+  }
+  return `/bridge${href.startsWith("/") ? "" : "/"}${href}`;
+}
+
+export function rewriteLegacyHtml(html: string) {
+  let out = html;
+
+  // Prevent pre-hydration DOM mutation from legacy scripts.
+  out = out.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "");
+  out = out.replace(/<script[^>]*\/>/gi, "");
+
+  out = out.replace(/\s(on[a-z]+)=\"[^\"]*\"/gi, "");
+
+  out = out.replace(/href=\"([^\"]+)\"/gi, (_whole, href) => {
+    return `href=\"${rewriteHref(href)}\"`;
+  });
+
+  out = out.replace(/action=\"([^\"]+)\"/gi, (_whole, action) => {
+    return `action=\"${rewriteAction(action)}\"`;
+  });
+
+  out = out.replace(/src=\"\/(?!\/)([^\"]+)\"/gi, 'src=\"https://www.colourpix.co.za/$1\"');
+  out = out.replace(/href=\"\/(?!\/)([^\"]+)\"/gi, 'href=\"/$1\"');
+
+  return out;
+}
+
+export function parseLegacyHtml(html: string) {
+  return {
+    headAssets: rewriteLegacyHtml(extractLegacyHeadAssets(html)),
+    body: rewriteLegacyHtml(extractLegacyBody(html)),
+  };
+}
+
+export { LEGACY_ORIGIN };
