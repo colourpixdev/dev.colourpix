@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { LEGACY_ORIGIN } from "@/lib/legacy";
+import { LEGACY_ORIGIN, isBlockedPath } from "@/lib/legacy";
 
 export const dynamic = "force-dynamic";
 
@@ -183,6 +183,14 @@ function getTargetUrl(req: NextRequest, path: string[]) {
 }
 
 async function proxy(req: NextRequest, path: string[]) {
+  const normalizedPath = normalizeBridgePath(path.join("/"));
+  const fullPath = normalizedPath ? `/${normalizedPath}` : "/";
+  
+  // Block restricted pages
+  if (isBlockedPath(fullPath)) {
+    return new NextResponse("Not Found", { status: 404 });
+  }
+  
   const mode = getBridgeMode(path);
   const target = getTargetUrl(req, path);
 

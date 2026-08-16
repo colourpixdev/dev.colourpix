@@ -2,6 +2,45 @@ const LEGACY_ORIGIN = process.env.LEGACY_ORIGIN || "https://www.colourpix.co.za"
 
 const NATIVE_PATHS = new Set<string>([]);
 
+// Pages that are blocked (no account, cart, checkout, payments, ticketing)
+const BLOCKED_PATHS = new Set<string>([
+  "/register.php",
+  "/login.php",
+  "/account.php",
+  "/cart.php",
+  "/checkout.php",
+  "/payment",
+  "/orders",
+  "/order_status.php",
+  "/profile.php",
+  "/my_account.php",
+  "/tickets.php",
+  "/ticket",
+  "/support_ticket",
+  "/wishlist.php",
+  "/saved_items.php",
+  "/invoice",
+  "/receipt",
+  "/refund",
+  "/billing",
+  "/shipping",
+  "/forgot_password.php",
+  "/reset_password",
+  "/change_password.php",
+  "/my_orders.php",
+  "/order_history.php",
+]);
+
+export function isBlockedPath(pathname: string) {
+  const normalizedPath = pathname.toLowerCase();
+  for (const blocked of BLOCKED_PATHS) {
+    if (normalizedPath === blocked || normalizedPath.startsWith(blocked.replace(".php", ""))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function toPath(slug?: string[]) {
   if (!slug || slug.length === 0) {
     return "/";

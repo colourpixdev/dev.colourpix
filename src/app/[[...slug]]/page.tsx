@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import {
   fetchLegacyHtml,
@@ -6,6 +6,7 @@ import {
   parseLegacyHtml,
   toPath,
   toQueryString,
+  isBlockedPath,
 } from "@/lib/legacy";
 
 type RouteProps = {
@@ -18,6 +19,11 @@ export default async function RouteMirror({ params, searchParams }: RouteProps) 
   const resolvedSearch = await searchParams;
   const pathname = toPath(resolvedParams.slug);
   const qs = toQueryString(resolvedSearch);
+
+  // Block restricted pages
+  if (isBlockedPath(pathname)) {
+    notFound();
+  }
 
   if (pathname === "/") {
     redirect(`/bridge/index.php${qs}`);
