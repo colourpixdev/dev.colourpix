@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# large deployment files
+deploy.zip
+deploy.tar.gz
+*.pdf
+colourpix-public.pdf
