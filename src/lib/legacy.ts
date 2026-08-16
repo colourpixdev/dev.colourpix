@@ -154,6 +154,30 @@ export function rewriteLegacyHtml(html: string) {
   out = out.replace(/src=\"\/(?!\/)([^\"]+)\"/gi, 'src=\"https://www.colourpix.co.za/$1\"');
   out = out.replace(/href=\"\/(?!\/)([^\"]+)\"/gi, 'href=\"/$1\"');
 
+  // Inject script to hide Support tab
+  const hideScript = `
+    <script>
+      (function() {
+        const hideSupport = () => {
+          const liElements = document.querySelectorAll('li');
+          liElements.forEach(li => {
+            const text = li.textContent || '';
+            if (text.trim() === 'Support') {
+              li.style.display = 'none';
+            }
+          });
+        };
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', hideSupport);
+        } else {
+          hideSupport();
+        }
+      })();
+    </script>
+  `;
+  
+  out = out.replace(/<\/body>/i, `${hideScript}</body>`);
+
   return out;
 }
 
