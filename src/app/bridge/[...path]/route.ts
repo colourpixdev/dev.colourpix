@@ -158,7 +158,6 @@ function injectCompatibilityScripts(html: string, mode: BridgeMode) {
     '<script src="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/js/bootstrap.min.js"></script>';
   const compatScript = '<script src="/compat/legacy-compat.js"></script>';
   const compatUiScript = '<script src="/compat/legacy-ui.js"></script>';
-
   const insert = `${!hasBootstrap && hasJQuery ? bootstrapScript : ""}${!hasCompat ? compatScript : ""}${mode === "aggressive" && !hasCompatUi ? compatUiScript : ""}`;
   if (!insert) {
     return html;
@@ -247,8 +246,28 @@ async function proxy(req: NextRequest, path: string[]) {
   let body: BodyInit;
 
   if (contentType.toLowerCase().includes("text/html")) {
-    const html = await upstream.text();
+    let html = await upstream.text();
+
+    // Remove the Account, Support, Cart and Search Box UI from the legacy header while leaving the original nav intact.
+    html = html.replace(/\s*<!--\s*Shopping Cart\s*-->\s*<li\b[^>]*class="dropdown"[^>]*>[\s\S]*?<\/li>\s*/gi, "");
+    html = html.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Support(?:"|')[^>]*>[\s\S]*?<\/ul>\s*<\/li>/gi, "");
+    html = html.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Account(?:"|')[^>]*>[\s\S]*?<\/ul>\s*<\/li>/gi, "");
+    html = html.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Cart(?:"|')[^>]*>[\s\S]*?<\/li>/gi, "");
+    html = html.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Checkout(?:"|')[^>]*>[\s\S]*?<\/li>/gi, "");
+    html = html.replace(/\s*<!--Search Box-->\s*<li>\s*<div\s+class=["']nav-search["'][\s\S]*?<\/div>\s*<\/li>\s*<!--Search Box-->\s*/gi, "");
+    html = html.replace(/<a\b[^>]*href\s*=\s*(?:"|')(?:\/?(?:cart|checkout|account|login|register|wishlist|saved_items|orders|profile|my_account)(?:\.php)?(?:[?#][^"']*)?)(?:"|')[^>]*>\s*.*?<\/a>/gi, "");
+
     body = injectCompatibilityScripts(stripNoisyThirdPartyScripts(rewriteHtmlUrls(html), mode), mode);
+    
+    // Replace the header logo after all URL rewrites so it stays at /Logo%20simple.png
+    body = body.replace(/src=(?:"|')(?:\/bridge\/)?(?:templates\/webhoster2\/assets\/images\/colourpix-logo\.png|\/templates\/webhoster2\/assets\/images\/colourpix-logo\.png)(?:"|')/gi, 'src="/Logo%20simple.png"');
+    // Replace the carousel/slider logo with Logo main.png
+    body = body.replace(/src=(?:"|')(?:\/bridge\/)?templates\/webhoster2\/assets\/images\/slider\/colourpix-slider-logo\.png(?:"|')/gi, 'src="/Logo%20main.png"');
+    // Inject CSS to size and align logos
+    body = body.replace(/<\/head>/i, `<style>
+      .navbar-brand img[src*="Logo%20simple.png"] { transform: scale(0.56) !important; display: inline-block !important; vertical-align: middle !important; position: relative !important; top: -49px !important; }
+      img[src*="Logo%20main.png"] { transform: scale(0.328) translateY(-120%) !important; }
+    </style></head>`);
   } else {
     body = await upstream.arrayBuffer();
   }

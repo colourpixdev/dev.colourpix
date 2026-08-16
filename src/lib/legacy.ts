@@ -137,6 +137,15 @@ function rewriteAction(value: string) {
 export function rewriteLegacyHtml(html: string) {
   let out = html;
 
+  // Remove the Account, Support, Cart and search widgets while keeping the rest of the original header intact.
+  out = out.replace(/\s*<!--\s*Shopping Cart\s*-->\s*<li\b[^>]*class="dropdown"[^>]*>[\s\S]*?<\/li>\s*/gi, "");
+  out = out.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Support(?:"|')[^>]*>[\s\S]*?<\/ul>\s*<\/li>/gi, "");
+  out = out.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Account(?:"|')[^>]*>[\s\S]*?<\/ul>\s*<\/li>/gi, "");
+  out = out.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Cart(?:"|')[^>]*>[\s\S]*?<\/li>/gi, "");
+  out = out.replace(/<li\b[^>]*menuItemName\s*=\s*(?:"|')Checkout(?:"|')[^>]*>[\s\S]*?<\/li>/gi, "");
+  out = out.replace(/\s*<!--Search Box-->\s*<li>\s*<div\s+class=["']nav-search["'][\s\S]*?<\/div>\s*<\/li>\s*<!--Search Box-->\s*/gi, "");
+  out = out.replace(/<a\b[^>]*href\s*=\s*(?:"|')(?:\/?(?:cart|checkout|account|login|register|wishlist|saved_items|orders|profile|my_account)(?:\.php)?(?:[?#][^"']*)?)(?:"|')[^>]*>\s*.*?<\/a>/gi, "");
+
   // Prevent pre-hydration DOM mutation from legacy scripts.
   out = out.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "");
   out = out.replace(/<script[^>]*\/>/gi, "");
@@ -153,30 +162,6 @@ export function rewriteLegacyHtml(html: string) {
 
   out = out.replace(/src=\"\/(?!\/)([^\"]+)\"/gi, 'src=\"https://www.colourpix.co.za/$1\"');
   out = out.replace(/href=\"\/(?!\/)([^\"]+)\"/gi, 'href=\"/$1\"');
-
-  // Inject script to hide Support tab
-  const hideScript = `
-    <script>
-      (function() {
-        const hideSupport = () => {
-          const liElements = document.querySelectorAll('li');
-          liElements.forEach(li => {
-            const text = li.textContent || '';
-            if (text.trim() === 'Support') {
-              li.style.display = 'none';
-            }
-          });
-        };
-        if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', hideSupport);
-        } else {
-          hideSupport();
-        }
-      })();
-    </script>
-  `;
-  
-  out = out.replace(/<\/body>/i, `${hideScript}</body>`);
 
   return out;
 }

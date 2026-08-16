@@ -17,7 +17,8 @@
     "next": "16.2.10",
     "pdfkit": "^0.19.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "safer-buffer": "^2.1.2"
   },
   "devDependencies": {
     "@types/node": "^20",
